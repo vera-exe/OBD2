@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ИИ-диагностика автомобиля</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5;
+    color: #1a1a1a;
+    padding: 16px;
+    line-height: 1.5;
+  }
+  .container { max-width: 640px; margin: 0 auto; }
+  h1 {
+    font-size: 22px;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    text-align: center;
+    color: #666;
+    font-size: 14px;
+    margin-bottom: 24px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .card h2 {
+    font-size: 16px;
+    margin-bottom: 12px;
+  }
+  .example-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: #f7f8fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .example-btn:hover { background: #eef2ff; border-color: #4a6cf7; }
+  .example-btn:active { background: #e0e7ff; }
+  .example-btn .label { font-weight: 600; display: block; }
+  .example-btn .desc { color: #666; font-size: 12px; }
+
+  #result { display: none; }
+  #result.visible { display: block; }
+
+  .diagnosis {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .diagnosis.warn { color: #b45309; }
+  .diagnosis.danger { color: #b91c1c; }
+  .diagnosis.ok { color: #15803d; }
+
+  .recommendation {
+    background: #f7f8fa;
+    border-left: 4px solid #4a6cf7;
+    padding: 12px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+    font-size: 14px;
+  }
+  .votes h3 {
+    font-size: 14px;
+    margin-bottom: 8px;
+    color: #444;
+  }
+  .vote-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .vote-label { flex: 0 0 150px; }
+  .vote-bar {
+    flex: 1;
+    height: 10px;
+    background: #e5e7eb;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .vote-fill {
+    height: 100%;
+    background: #4a6cf7;
+    border-radius: 5px;
+    transition: width 0.4s;
+  }
+  .vote-score { flex: 0 0 24px; text-align: right; color: #666; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>ИИ-диагностика автомобиля</h1>
+  <p class="subtitle">Демонстрация на тестовых данных</p>
+
+  <div class="card">
+    <h2>Выберите пример</h2>
+    <div id="examples"></div>
+  </div>
+
+  <div class="card" id="result">
+    <h2>Результат анализа</h2>
+    <div class="diagnosis" id="diagnosis-text"></div>
+    <div class="recommendation" id="recommendation"></div>
+    <div class="votes">
+      <h3>Как голосовали источники:</h3>
+      <div id="votes-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Тестовые примеры ----------
+const EXAMPLES = [
+  {
+    name: "Пропуски зажигания",
+    desc: "Есть коды P0300, P0303, плавают обороты, слышен стук",
+    input: {
+      obd: { codes: ["P0300", "P0303"], rpmFluctuation: true, fuelTrim: "normal" },
+      audio: "stumble",
+      accelerometer: "vibration_at_idle"
+    }
+  },
+  {
+    name: "Перегрев двигателя",
+    desc: "Код P0128, температура выше нормы",
+    input: {
+      obd: { codes: ["P0128"], rpmFluctuation: false, fuelTrim: "normal", tempHigh: true },
+      audio: "normal",
+      accelerometer: "smooth"
+    }
+  },
+  {
+    name: "Бедная смесь",
+    desc: "Код P0171, коррекция топлива +25%",
+    input: {
+      obd: { codes: ["P0171"], rpmFluctuation: false, fuelTrim: "high_positive" },
+      audio: "normal",
+      accelerometer: "smooth"
+    }
+  },
+  {
+    name: "Всё в норме",
+    desc: "Кодов ошибок нет, параметры в норме",
+    input: {
+      obd: { codes: [], rpmFluctuation: false, fuelTrim: "normal" },
+      audio: "normal",
+      accelerometer: "smooth"
+    }
+  },
+  {
+    name: "Проблема с тормозами (OBD молчит)",
+    desc: "Кодов нет, но слышен визг и рывки при торможении",
+    input: {
+      obd: { codes: [], rpmFluctuation: false, fuelTrim: "normal" },
+      audio: "squeal",
+      accelerometer: "jerk_on_braking"
+    }
+  }
+];
+
+// ---------- ИИ-ядро: взвешенное голосование ----------
+function diagnose(input) {
+  const scores = {
+    misfire: 0,
+    overheat: 0,
+    lean_mixture: 0,
+    brakes: 0,
+    suspension: 0
+  };
+
+  // Голоса от OBD
+  const codes = input.obd.codes;
+  if (codes.includes("P0300") || codes.includes("P0303")) scores.misfire += 3;
+  if (codes.includes("P0128")) scores.overheat += 3;
+  if (codes.includes("P0171")) scores.lean_mixture += 3;
+  if (input.obd.rpmFluctuation) scores.misfire += 1;
+  if (input.obd.tempHigh) scores.overheat += 2;
+  if (input.obd.fuelTrim === "high_positive") scores.lean_mixture += 1;
+
+  // Голоса от аудио
+  if (input.audio === "stumble") scores.misfire += 2;
+  if (input.audio === "knock") scores.suspension += 2;
+  if (input.audio === "squeal") scores.brakes += 2;
+
+  // Голоса от акселерометра
+  if (input.accelerometer === "vibration_at_idle") scores.misfire += 1;
+  if (input.accelerometer === "jerk_on_braking") scores.brakes += 2;
+  if (input.accelerometer === "sway") scores.suspension += 2;
+
+  return scores;
+}
+
+// ---------- Расшифровка ----------
+const LABELS = {
+  misfire: "Пропуски зажигания",
+  overheat: "Перегрев двигателя",
+  lean_mixture: "Бедная топливная смесь",
+  brakes: "Проблема с тормозной системой",
+  suspension: "Проблема с подвеской",
+  ok: "Неисправностей не обнаружено"
+};
+
+const RECOMMENDATIONS = {
+  misfire: "Проверьте свечу и катушку зажигания в проблемном цилиндре. Если не поможет — обратитесь в сервис.",
+  overheat: "Проверьте уровень антифриза и работу вентилятора. Не продолжайте движение — риск серьёзной поломки.",
+  lean_mixture: "Проверьте шланги на подсос воздуха. Можно ехать осторожно, но лучше показать механику.",
+  brakes: "Проверьте состояние тормозных колодок и дисков. Рекомендуется обратиться в сервис.",
+  suspension: "Проверьте состояние амортизаторов и сайлентблоков. Рекомендуется обратиться в сервис.",
+  ok: "Все параметры в норме. Продолжайте движение."
+};
+
+const DANGER = ["overheat", "brakes"];
+
+// ---------- Логика вывода ----------
+function showResult(input) {
+  const scores = diagnose(input);
+  const best = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
+  const [key, score] = best;
+
+  const isOk = score === 0;
+  const diagnosisKey = isOk ? "ok" : key;
+
+  const resultCard = document.getElementById("result");
+  const diagText = document.getElementById("diagnosis-text");
+  const recoText = document.getElementById("recommendation");
+
+  diagText.textContent = LABELS[diagnosisKey];
+  diagText.className = "diagnosis";
+  if (isOk) diagText.classList.add("ok");
+  else if (DANGER.includes(diagnosisKey)) diagText.classList.add("danger");
+  else diagText.classList.add("warn");
+
+  recoText.textContent = RECOMMENDATIONS[diagnosisKey];
+
+  // Визуализация голосов
+  const votesList = document.getElementById("votes-list");
+  votesList.innerHTML = "";
+
+  const maxScore = Math.max(...Object.values(scores), 1);
+  const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+
+  sorted.forEach(([k, v]) => {
+    const row = document.createElement("div");
+    row.className = "vote-row";
+
+    const label = document.createElement("div");
+    label.className = "vote-label";
+    label.textContent = LABELS[k];
+
+    const bar = document.createElement("div");
+    bar.className = "vote-bar";
+    const fill = document.createElement("div");
+    fill.className = "vote-fill";
+    fill.style.width = (v / maxScore) * 100 + "%";
+    bar.appendChild(fill);
+
+    const scoreEl = document.createElement("div");
+    scoreEl.className = "vote-score";
+    scoreEl.textContent = v;
+
+    row.appendChild(label);
+    row.appendChild(bar);
+    row.appendChild(scoreEl);
+    votesList.appendChild(row);
+  });
+
+  resultCard.classList.add("visible");
+  resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ---------- Отрисовка кнопок ----------
+const examplesDiv = document.getElementById("examples");
+
+EXAMPLES.forEach((ex) => {
+  const btn = document.createElement("button");
+  btn.className = "example-btn";
+  btn.innerHTML = `<span class="label">${ex.name}</span><span class="desc">${ex.desc}</span>`;
+  btn.addEventListener("click", () => showResult(ex.input));
+  examplesDiv.appendChild(btn);
+});
+</script>
+</body>
+</html>
