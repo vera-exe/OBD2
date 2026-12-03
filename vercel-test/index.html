@@ -3,18 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vercel connectivity test</title>
+  <title>Тест доступности Vercel</title>
   <style>
-    body { font: 16px/1.5 system-ui, sans-serif; max-width: 680px; margin: 12vh auto; padding: 0 20px; color: #222; }
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 680px; margin: 10vh auto; padding: 0 20px; color: #222; }
     h1 { font-size: 1.5rem; }
-    .status { padding: 14px 16px; border-radius: 8px; background: #eee; }
-    small { color: #666; }
+    .status { padding: 14px 16px; border-radius: 8px; background: #eee; overflow-wrap: anywhere; }
+    .ok { background: #e5f5e9; }
+    .fail { background: #fdeaea; }
+    button { font: inherit; padding: 9px 16px; cursor: pointer; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f5f5f5; padding: 12px; border-radius: 8px; }
   </style>
 </head>
 <body>
-  <h1>Vercel test</h1>
-  <p class="status">If you can read this page, Vercel is reachable from this network.</p>
-  <p>Тестовая страница для проверки доступности Vercel из домашней сети.</p>
-  <small>OBD2 temporary connectivity test</small>
+  <h1>Тест доступности Vercel</h1>
+  <p class="status ok" id="get-status">GET: страница загружена с Vercel.</p>
+  <p id="post-status" class="status">POST: проверка выполняется…</p>
+  <p><button id="retry" type="button">Повторить POST</button></p>
+  <pre id="details">Ожидание ответа…</pre>
+  <script>
+    const status = document.getElementById("post-status");
+    const details = document.getElementById("details");
+    const button = document.getElementById("retry");
+
+    async function testPost() {
+      button.disabled = true;
+      status.className = "status";
+      status.textContent = "POST: отправляю запрос на этот же Vercel-сайт…";
+      details.textContent = "";
+      const started = performance.now();
+
+      try {
+        const response = await fetch("/api/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            test: "vercel-post",
+            message: "Проверка POST из браузера",
+            timestamp: new Date().toISOString()
+          })
+        });
+        const elapsed = Math.round(performance.now() - started);
+        const body = await response.text();
+
+        if (!response.ok) throw new Error("HTTP " + response.status + ": " + body);
+
+        status.className = "status ok";
+        status.textContent = "POST: успешно, HTTP " + response.status + " (" + elapsed + " мс).";
+        details.textContent = body;
+      } catch (error) {
+        const elapsed = Math.round(performance.now() - started);
+        status.className = "status fail";
+        status.textContent = "POST: ошибка (" + elapsed + " мс).";
+        details.textContent = String(error);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    button.addEventListener("click", testPost);
+    testPost();
+  </script>
+  <small>GET проверяет загрузку страницы, POST — запрос к серверной функции Vercel.</small>
 </body>
 </html>
