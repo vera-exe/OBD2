@@ -1,0 +1,75 @@
+[
+  {
+    "name": "Пропуски зажигания",
+    "desc": "Есть коды P0300, P0303, плавают обороты, слышен стук",
+    "input": {
+      "obd": {
+        "codes": [
+          "P0300",
+          "P0303"
+        ],
+        "rpmFluctuation": true,
+        "fuelTrim": "normal"
+      },
+      "audio": "stumble",
+      "accelerometer": "vibration_at_idle"
+    }
+  },
+  {
+    "name": "Перегрев двигателя",
+    "desc": "Код P0128, температура выше нормы",
+    "input": {
+      "obd": {
+        "codes": [
+          "P0128"
+        ],
+        "rpmFluctuation": false,
+        "fuelTrim": "normal",
+        "tempHigh": true
+      },
+      "audio": "normal",
+      "accelerometer": "smooth"
+    }
+  },
+  {
+    "name": "Бедная смесь",
+    "desc": "Код P0171, коррекция топлива +25%",
+    "input": {
+      "obd": {
+        "codes": [
+          "P0171"
+        ],
+        "rpmFluctuation": false,
+        "fuelTrim": "high_positive"
+      },
+      "audio": "normal",
+      "accelerometer": "smooth"
+    }
+  },
+  {
+    "name": "Всё в норме",
+    "desc": "Кодов ошибок нет, параметры в норме",
+    "input": {
+      "obd": {
+        "codes": [],
+        "rpmFluctuation": false,
+        "fuelTrim": "normal"
+      },
+      "audio": "normal",
+      "accelerometer": "smooth"
+    }
+  },
+  {
+    "name": "Проблема с тормозами (OBD молчит)",
+    "desc": "Кодов нет, но слышен визг и рывки при торможении",
+    "input": {
+      "obd": {
+        "codes": [],
+        "rpmFluctuation": false,
+        "fuelTrim": "normal"
+      },
+      "audio": "squeal",
+      "accelerometer": "jerk_on_braking"
+    }
+  }
+]
