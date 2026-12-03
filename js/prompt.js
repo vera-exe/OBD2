@@ -1,4 +1,4 @@
-const PROMPT_URL = "../prompts/diagnosis.md";
+const PROMPT_URL = "./prompts/diagnosis.md";
 let promptTemplatePromise;
 
 async function loadPromptTemplate() {
