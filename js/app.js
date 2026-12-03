@@ -106,7 +106,7 @@ async function showResult(input) {
 }
 
 async function init() {
-  const response = await fetch("../data/examples.json");
+  const response = await fetch("./data/examples.json");
   if (!response.ok) {
     throw new Error("Не удалось загрузить примеры: HTTP " + response.status);
   }
